@@ -26,6 +26,38 @@ export interface IClientProxyFactory {
   create(clientOptions: ClientOptions): ClientProxy;
 }
 
+type CreatedClient = ClientProxy | ClientGrpcProxy | ClientKafkaProxy;
+
+/**
+ * Maps every transport to a function that creates its client.
+ * `Record<Transport, ...>` makes the compiler check that no transport is missing.
+ */
+const CLIENT_CREATORS: Record<Transport, (options: unknown) => CreatedClient> =
+  {
+    [Transport.TCP]: options =>
+      new ClientTCP(
+        options as Required<TcpClientOptions>['options'],
+      ) as ClientProxy,
+    [Transport.REDIS]: options =>
+      new ClientRedis(
+        options as Required<RedisOptions>['options'],
+      ) as ClientProxy,
+    [Transport.NATS]: options =>
+      new ClientNats(
+        options as Required<NatsOptions>['options'],
+      ) as ClientProxy,
+    [Transport.MQTT]: options =>
+      new ClientMqtt(
+        options as Required<MqttOptions>['options'],
+      ) as ClientProxy,
+    [Transport.GRPC]: options =>
+      new ClientGrpcProxy(options as GrpcOptions['options']),
+    [Transport.RMQ]: options =>
+      new ClientRMQ(options as Required<RmqOptions>['options']) as ClientProxy,
+    [Transport.KAFKA]: options =>
+      new ClientKafka(options as Required<KafkaOptions>['options']),
+  };
+
 /**
  * @publicApi
  */
@@ -46,32 +78,10 @@ export class ClientProxyFactory {
       return new customClass(options);
     }
     const { transport, options = {} } = clientOptions ?? { options: {} };
-    switch (transport) {
-      case Transport.REDIS:
-        return new ClientRedis(
-          options as Required<RedisOptions>['options'],
-        ) as ClientProxy;
-      case Transport.NATS:
-        return new ClientNats(
-          options as Required<NatsOptions>['options'],
-        ) as ClientProxy;
-      case Transport.MQTT:
-        return new ClientMqtt(
-          options as Required<MqttOptions>['options'],
-        ) as ClientProxy;
-      case Transport.GRPC:
-        return new ClientGrpcProxy(options as GrpcOptions['options']);
-      case Transport.RMQ:
-        return new ClientRMQ(
-          options as Required<RmqOptions>['options'],
-        ) as ClientProxy;
-      case Transport.KAFKA:
-        return new ClientKafka(options as Required<KafkaOptions>['options']);
-      default:
-        return new ClientTCP(
-          options as Required<TcpClientOptions>['options'],
-        ) as ClientProxy;
-    }
+    // A missing or unknown transport falls back to TCP (the old `default` branch).
+    const createClient =
+      CLIENT_CREATORS[transport as Transport] ?? CLIENT_CREATORS[Transport.TCP];
+    return createClient(options);
   }
 
   private static isCustomClientOptions(

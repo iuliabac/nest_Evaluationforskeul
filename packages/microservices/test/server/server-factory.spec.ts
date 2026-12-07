@@ -193,3 +193,15 @@ describe('ServerFactory', () => {
     });
   });
 });
+
+describe('ServerFactory (TCP fallback)', () => {
+  it(`should return tcp server when transport is Transport.TCP`, () => {
+    const server = ServerFactory.create({ transport: Transport.TCP });
+    expect(server instanceof ServerTCP).toBe(true);
+  });
+
+  it(`should return tcp server for an unknown transport`, () => {
+    const server = ServerFactory.create({ transport: 99 as any });
+    expect(server instanceof ServerTCP).toBe(true);
+  });
+});

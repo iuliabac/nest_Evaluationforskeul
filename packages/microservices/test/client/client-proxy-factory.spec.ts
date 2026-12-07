@@ -53,3 +53,24 @@ describe('ClientProxyFactory', () => {
     });
   });
 });
+
+describe('ClientProxyFactory (TCP fallback and custom class)', () => {
+  it(`should create tcp client when transport is Transport.TCP`, () => {
+    const proxy = ClientProxyFactory.create({ transport: Transport.TCP });
+    expect(proxy instanceof ClientTCP).toBe(true);
+  });
+
+  it(`should create tcp client for an unknown transport`, () => {
+    const proxy = ClientProxyFactory.create({ transport: 99 as any });
+    expect(proxy instanceof ClientTCP).toBe(true);
+  });
+
+  it(`should create the custom client class when customClass is given`, () => {
+    class CustomClient extends ClientTCP {}
+    const proxy = ClientProxyFactory.create({
+      customClass: CustomClient,
+      options: {},
+    });
+    expect(proxy instanceof CustomClient).toBe(true);
+  });
+});
